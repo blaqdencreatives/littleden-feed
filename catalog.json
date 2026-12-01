@@ -1,6 +1,7 @@
 {
  "catalogVersion": "2026.11.30",
  "note": "Little Den Calm Catalog. Edit here; the app build and the weekly feed both read this file.",
+ "supportEmail": "hello.littleden@blaqden.com",
  "shows": [
   {
    "id": "trash-truck",

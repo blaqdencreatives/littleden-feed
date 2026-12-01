@@ -15,13 +15,15 @@ The feed also carries the catalog, so **editing `catalog.json` updates every ins
    `https://YOUR-GITHUB-NAME.github.io/littleden-feed/feed.json`
 7. Send that address to Claude (or put it in `quietden/assets/www/config.js` as `feedUrl`) and rebuild the app.
 
-After that it runs every Monday at 10:17 Manila time, and immediately whenever you edit `catalog.json`.
+After that it runs every day at 10:17 Manila time, and immediately whenever you edit `catalog.json`.
 
 ## Episode checks (added in Little Den 2.2)
 Every new upload is checked before it reaches any app:
 1. **Fixed checks**: age-restricted videos are blocked; titles like *compilation, live, trailer, toys, challenge*, unusually long videos, and videos not marked *made for kids* are held.
 2. **AI check** (needs the `ANTHROPIC_API_KEY` secret): reads the title, description, tags, length and thumbnail and decides approve / hold / block, with a one-line reason. It can't watch the video, so anything uncertain is held.
 3. **You**: held episodes appear on the GitHub issue **Little Den review list**. Tick *Approve* or *Block* and save; apps get the change within about an hour. The same issue lists episodes that went live in the last 14 days, each with a *Block* box for an emergency pull.
+
+**Notifications.** After each daily run the feed posts a comment on the review list, @mentioning you, when anything needs attention: new held episodes, a channel suddenly producing many held or blocked uploads, a show failing (new or 2 runs in a row), the AI check failing, or the AI cost of a run going over `LD_COST_ALERT` (US$1 by default). Every Monday it also posts a weekly summary. GitHub sends these by email and to the GitHub phone app.
 
 Decisions are saved in `review.json` (the workflow commits it). Don't edit it by hand.
 The status page `https://YOUR-GITHUB-NAME.github.io/littleden-feed/` shows live, held and blocked counts.

@@ -77,13 +77,16 @@ def _title(it):
 
 def issue_body(st, names):
     items = st['items']
-    held = sorted((v for v in items.values() if v.get('d') == 'hold' and v.get('seen') == st.get('lastFull')),
+    held = sorted((v for v in items.values() if v.get('d') == 'hold' and v.get('by') != 'pending' and v.get('seen') == st.get('lastFull')),
                   key=lambda x: (x.get('show', ''), x.get('n', 0)))
+    pending = sum(1 for v in items.values() if v.get('by') == 'pending' and v.get('seen') == st.get('lastFull'))
     cutoff = (datetime.now(timezone.utc) - timedelta(days=14)).strftime('%Y-%m-%dT%H:%M:%SZ')
     recent = sorted((v for v in items.values() if v.get('d') == 'approve' and v.get('by') != 'parent'
                      and not v.get('baseline') and (v.get('at') or '') >= cutoff and v.get('seen') == st.get('lastFull')),
                     key=lambda x: x.get('at', ''), reverse=True)
     out = ['Tick a box and save: the change reaches every Little Den app within about an hour.', '']
+    if pending:
+        out += ['> %d more episodes are still being checked by the AI. They are not live yet; nothing to do.' % pending, '']
     out.append('## Waiting for you (%d)' % len(held))
     if not held:
         out.append('Nothing waiting. 🎉')
@@ -120,7 +123,7 @@ def sync_issue(st, gh, names=None):
 def page(st, cat, feed, gh):
     names = {s['id']: s['t'] for s in cat['shows']}
     items = st['items']
-    held = [v for v in items.values() if v.get('d') == 'hold' and v.get('seen') == st.get('lastFull')]
+    held = [v for v in items.values() if v.get('d') == 'hold' and v.get('by') != 'pending' and v.get('seen') == st.get('lastFull')]
     blocked = [v for v in items.values() if v.get('d') == 'block']
     live = sum(len(v) for v in feed['episodes'].values())
     link = ('https://github.com/%s/issues/%s' % (gh['repo'], st['issue'])) if gh and st.get('issue') else ''
@@ -137,3 +140,60 @@ def page(st, cat, feed, gh):
                 e(feed['published']), len(feed['episodes']), live, len(held), len(blocked), len(feed.get('problems') or {}),
                 ('<p><a href="%s">Open the review list to approve or block →</a></p>' % e(link)) if link else '',
                 rows or '<li>Nothing waiting.</li>', ('<h2>Problems</h2><ul>%s</ul>' % probs) if probs else ''))
+
+
+# ---------------------------------------------------------------- notifications
+def comment(st, gh, body):
+    """Posts a comment on the review list. GitHub emails / pushes it to the owner (they're @mentioned)."""
+    if not gh or not st.get('issue'):
+        print('NOTICE:\n' + body)
+        return
+    try:
+        gh_request(gh, 'POST', 'issues/%d/comments' % st['issue'], {'body': body})
+    except Exception as e:
+        print('could not post notification:', str(e)[:200])
+
+
+def usd(x):
+    return 'less than US$0.01' if x < 0.01 else 'US$%.2f' % x
+
+
+def _owner(gh):
+    o = os.environ.get('GITHUB_REPOSITORY_OWNER') or (gh or {}).get('repo', '/').split('/')[0]
+    return ('@' + o + ' ') if o else ''
+
+
+def notify(st, gh, run, names, prev_problems, weekly):
+    """run: facts about this run. Sends an alert comment right away if anything needs attention,
+    and the weekly summary on summary days."""
+    alerts = []
+    if run['new_held']:
+        alerts.append('**%d new episode%s need%s you** on this list.' % (run['new_held'], '' if run['new_held'] == 1 else 's', 's' if run['new_held'] == 1 else ''))
+    for sid, n in sorted(run['spikes'].items()):
+        alerts.append('**%s**: %d new uploads were held or blocked in one run. The channel may have changed; check it before approving.' % (names.get(sid, sid), n))
+    for sid, why in sorted(run['problems'].items()):
+        tag = 'still failing (2 runs in a row)' if sid in prev_problems else 'new problem'
+        alerts.append('**%s**: %s: %s' % (names.get(sid, sid), tag, why))
+    if run['shows_checked'] and len(run['problems']) >= run['shows_checked']:
+        alerts.append('**Every show failed.** The YouTube key may be revoked or over its daily allowance. Check the Actions log.')
+    if run['ai_failed']:
+        alerts.append('**The AI check failed %d time%s.** Affected episodes are waiting and will be retried. If this repeats, check your Anthropic credits and key (console.anthropic.com).' % (run['ai_failed'], '' if run['ai_failed'] == 1 else 's'))
+    if run['ai_missing']:
+        alerts.append('**The AI check is off** (no ANTHROPIC_API_KEY secret). New uploads only get the fixed checks.')
+    if run['cost'] > run['cost_alert']:
+        alerts.append('**AI cost this run: about %s**, above your alert level of US$%.2f.' % (usd(run['cost']), run['cost_alert']))
+    if run['pending']:
+        alerts.append('%d episodes are still waiting for the AI check; the next run continues.' % run['pending'])
+    if alerts:
+        comment(st, gh, _owner(gh) + 'Little Den feed alert\n\n' + '\n'.join('- ' + a for a in alerts))
+    if weekly:
+        runs = [r for r in st.get('runs', []) if r['at'] >= (datetime.now(timezone.utc) - timedelta(days=7)).strftime('%Y-%m-%dT%H:%M:%SZ')]
+        comment(st, gh, _owner(gh) + 'Little Den weekly summary\n\n' + '\n'.join('- ' + x for x in [
+            'Live now: **%d episodes** across **%d shows**.' % (run['live'], run['live_shows']),
+            'This week: %d new episodes went live, %d were held for you, %d were blocked.' % (
+                sum(r['new_live'] for r in runs), sum(r['new_held'] for r in runs), sum(r['new_blocked'] for r in runs)),
+            'Waiting for you: **%d**.' % run['held_total'],
+            'Shows with problems: %s.' % (', '.join(names.get(k, k) for k in run['problems']) or 'none'),
+            'AI check cost this week: about **%s** (estimate).' % usd(sum(r['cost'] for r in runs)),
+            'Monthly reminder: watch a few minutes of 2 or 3 recent episodes per show. The AI can\'t judge pacing inside a video.' if datetime.now(timezone.utc).day <= 7 else '',
+        ] if x))

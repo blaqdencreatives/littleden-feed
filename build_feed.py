@@ -103,7 +103,7 @@ def episodes_for(key, specs):
     keep = []
     for i in range(0, len(ids), 50):
         chunk = ids[i:i + 50]
-        res = api('videos', key, part='snippet,contentDetails,status', id=','.join(chunk))
+        res = api('videos', key, part='snippet,contentDetails,status,liveStreamingDetails', id=','.join(chunk))
         ok = {}
         for v in res.get('items') or []:
             st = v.get('status') or {}
@@ -120,6 +120,8 @@ def episodes_for(key, specs):
             if 'madeForKids' in st:
                 item['madeForKids'] = bool(st.get('madeForKids'))
             item['ageRestricted'] = (cd.get('contentRating') or {}).get('ytRating') == 'ytAgeRestricted'
+            # live now, scheduled, or a recording of a live stream (24/7 streams never end gently)
+            item['live'] = sn.get('liveBroadcastContent') in ('live', 'upcoming') or 'liveStreamingDetails' in v
             ok[v['id']] = item
         keep += [ok[x] for x in chunk if x in ok]
     return keep
@@ -135,6 +137,10 @@ def now_iso():
     return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+def weekly_day():
+    return os.environ.get('LD_SUMMARY') == '1' or datetime.now(timezone.utc).weekday() == 0
+
+
 def main(key, catalog_path=None, out_dir=None, review_path=None, mode='full', ai_key=None, gh=None, ai_budget=1500):
     """mode 'full': read YouTube, screen new uploads, publish. mode 'apply': only apply parent decisions
     from the review list and republish from the saved state (no YouTube calls)."""
@@ -148,12 +154,16 @@ def main(key, catalog_path=None, out_dir=None, review_path=None, mode='full', ai
     review.apply_parent_decisions(state, gh)
 
     problems = state.get('problems', {})
+    prev_problems = dict(problems)
+    screen.USAGE.update({'in': 0, 'out': 0, 'calls': 0, 'failed': 0})
+    shows_checked = 0
     if mode == 'full' and key:
         problems = {}
         budget = {'left': ai_budget}
         for show in cat['shows']:
             if not show.get('yt'):
                 continue
+            shows_checked += 1
             try:
                 eps = episodes_for(key, show['yt'])
             except Exception as e:
@@ -169,6 +179,10 @@ def main(key, catalog_path=None, out_dir=None, review_path=None, mode='full', ai
                 rec.update(show=show['id'], n=n, seen=run_at)
                 if old:
                     old.update(rec)
+                    # hard rules apply every run, even to episodes approved earlier
+                    if (ep.get('live') or ep.get('ageRestricted')) and old.get('by') != 'parent' and old.get('d') != 'block':
+                        d, why = screen.rules(ep, 0)
+                        old.update(d='block', by='rules', why=why, checked=run_at)
                     if old.get('by') == 'pending' or (ai_key and old.get('by') == 'rules' and old.get('d') == 'approve'):
                         new.append(ep)   # not checked yet, or only had the fixed checks before the AI key was added
                 else:
@@ -178,7 +192,7 @@ def main(key, catalog_path=None, out_dir=None, review_path=None, mode='full', ai
             if new:
                 known = dict(show); known['_known_durs'] = [e.get('dur') for e in eps]
                 for vid, dec in screen.screen(new, known, ai_key, budget).items():
-                    state['items'][vid].update(dec)
+                    state['items'][vid].update(dec, checked=run_at)
             time.sleep(0.05)
         state['lastFull'] = run_at
         state['problems'] = problems
@@ -202,8 +216,34 @@ def main(key, catalog_path=None, out_dir=None, review_path=None, mode='full', ai
         'episodes': episodes,
         'blocked': blocked,
         'problems': problems,
+        'supportEmail': cat.get('supportEmail', ''),
     }
-    review.sync_issue(state, gh, {x['id']: x['t'] for x in cat['shows']})
+    names = {x['id']: x['t'] for x in cat['shows']}
+    review.sync_issue(state, gh, names)
+    if mode == 'full' and key:
+        new = [it for it in state['items'].values() if it.get('at') == run_at and not it.get('baseline')]
+        spikes = {}
+        for it in new:
+            if it.get('d') in ('hold', 'block') and it.get('by') != 'pending':
+                spikes[it['show']] = spikes.get(it['show'], 0) + 1
+        spike_at = int(os.environ.get('LD_SPIKE', '5'))
+        run = {
+            'at': run_at,
+            'new_live': sum(1 for it in new if it.get('d') == 'approve'),
+            'new_held': sum(1 for it in state['items'].values() if it.get('checked') == run_at and it.get('d') == 'hold' and it.get('by') != 'pending'),
+            'new_blocked': sum(1 for it in new if it.get('d') == 'block'),
+            'cost': round(screen.usage_cost(), 4),
+        }
+        state.setdefault('runs', []).append(run)
+        state['runs'] = state['runs'][-60:]
+        facts = dict(run, spikes={k: v for k, v in spikes.items() if v >= spike_at}, problems=problems,
+                     shows_checked=shows_checked, ai_failed=screen.USAGE['failed'],
+                     ai_missing=not ai_key and weekly_day(),
+                     cost_alert=float(os.environ.get('LD_COST_ALERT', '1.0')),
+                     pending=sum(1 for it in state['items'].values() if it.get('by') == 'pending' and it.get('seen') == run_at),
+                     live=sum(len(v) for v in episodes.values()), live_shows=len(episodes),
+                     held_total=sum(1 for it in state['items'].values() if it.get('d') == 'hold' and it.get('by') != 'pending' and it.get('seen') == run_at))
+        review.notify(state, gh, facts, names, prev_problems, weekly_day())
     review.save(state, review_path)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'feed.json'), 'w', encoding='utf-8') as f:

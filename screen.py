@@ -10,6 +10,14 @@ RANK = {'approve': 0, 'hold': 1, 'block': 2}
 AI_URL = 'https://api.anthropic.com/v1/messages'
 AI_MODEL = os.environ.get('AI_MODEL', 'claude-haiku-5-5')
 BATCH = 8
+# Estimated price per million tokens (US$). Override with AI_PRICE_IN / AI_PRICE_OUT if Anthropic's prices differ.
+PRICE_IN = float(os.environ.get('AI_PRICE_IN', '1.0'))
+PRICE_OUT = float(os.environ.get('AI_PRICE_OUT', '5.0'))
+USAGE = {'in': 0, 'out': 0, 'calls': 0, 'failed': 0}
+
+
+def usage_cost():
+    return USAGE['in'] / 1e6 * PRICE_IN + USAGE['out'] / 1e6 * PRICE_OUT
 
 HOLD_WORDS = re.compile(
     r'compilation|marathon|\bfull season\b|\b\d+\s*(?:hours?|hrs?)\b|\b(?:1|one|two|2|3)\s*hour|\blive\b|livestream|'
@@ -30,6 +38,10 @@ def rules(item, typical):
     """Returns (decision, reason) from fixed checks."""
     if item.get('ageRestricted'):
         return 'block', 'YouTube marks it age-restricted'
+    if item.get('live'):
+        return 'block', 'a live stream or live-stream recording'
+    if '\U0001F534' in item.get('title', ''):
+        return 'hold', 'title has a red "live" dot'
     m = HOLD_WORDS.search(item.get('title', '') + ' ' + ' '.join(item.get('tags') or []))
     if m:
         return 'hold', 'title mentions "%s"' % m.group(0).strip()
@@ -83,6 +95,10 @@ def ai_batch(key, batch, show, typical, notes, with_images=True):
                 content.append({'type': 'image', 'source': {'type': 'url', 'url': it['thumb']}})
     res = http_post(AI_URL, {'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'},
                     {'model': AI_MODEL, 'max_tokens': 2000, 'system': SYSTEM, 'messages': [{'role': 'user', 'content': content}]})
+    u = res.get('usage') or {}
+    USAGE['in'] += int(u.get('input_tokens') or 0) + int(u.get('cache_read_input_tokens') or 0) + int(u.get('cache_creation_input_tokens') or 0)
+    USAGE['out'] += int(u.get('output_tokens') or 0)
+    USAGE['calls'] += 1
     text = ''.join(b.get('text', '') for b in res.get('content') or [] if b.get('type') == 'text')
     m = re.search(r'\[.*\]', text, re.S)
     out = {}
@@ -119,9 +135,9 @@ def screen(items, show, ai_key=None, budget=None):
                 got = ai_batch(ai_key, batch, show, typical, notes)
             except Exception:
                 got = ai_batch(ai_key, batch, show, typical, notes, with_images=False)
-        except Exception as e:
+        except Exception:
             got = {}
-            err = str(e)[:120]
+            USAGE['failed'] += 1
         for it in batch:
             if it['id'] in got:
                 d, why = got[it['id']]

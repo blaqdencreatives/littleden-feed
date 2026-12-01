@@ -31,6 +31,9 @@ def fake_yt(url):
                 base.update(status={'embeddable': True, 'privacyStatus': 'public'}, contentDetails={'duration': 'PT45S'})
             elif n.isdigit() and int(n) % 10 == 3:
                 base.update(status={'embeddable': False, 'privacyStatus': 'public'}, contentDetails={'duration': 'PT11M'})
+            elif vid == LIVE_ID[0]:
+                base.update(status={'embeddable': True, 'privacyStatus': 'public', 'madeForKids': True},
+                            contentDetails={'duration': 'PT11M20S'}, liveStreamingDetails={'actualStartTime': 'x'})
             elif n == '8':
                 base.update(status={'embeddable': True, 'privacyStatus': 'public', 'madeForKids': True},
                             contentDetails={'duration': 'PT11M', 'contentRating': {'ytRating': 'ytAgeRestricted'}})
@@ -42,6 +45,7 @@ def fake_yt(url):
 
 
 AI_MODE = {'fail': False}
+LIVE_ID = ['']
 
 
 def fake_ai(url, headers, body):
@@ -60,10 +64,13 @@ def fake_ai(url, headers, body):
             res.append({'id': vid, 'decision': 'hold', 'reason': 'music video, may be faster-paced'})
         else:
             res.append({'id': vid, 'decision': 'approve', 'reason': 'ordinary calm episode'})
-    return {'content': [{'type': 'text', 'text': json.dumps(res)}]}
+    return {'content': [{'type': 'text', 'text': json.dumps(res)}], 'usage': {'input_tokens': 2000, 'output_tokens': 200}}
 
 
+COMMENTS = []
 def fake_gh(gh, method, path, body=None):
+    if method == 'POST' and path.endswith('/comments'):
+        COMMENTS.append(body['body']); return {'id': len(COMMENTS)}
     if method == 'POST' and path == 'issues':
         n = GH['next']; GH['next'] += 1
         GH['issues'][n] = {'number': n, 'state': 'open', 'body': body['body'], 'title': body['title']}
@@ -146,6 +153,48 @@ c = json.load(open(cat_path)); c['shows'] = [s for s in c['shows'] if s['id'] !=
 feed = run(key=None, mode='apply')
 assert 'pingu' not in feed['episodes'] and all(s['id'] != 'pingu' for s in feed['catalog'])
 print('5 show removed from catalog -> gone from feed')
+
+# 6. Notifications
+os.environ['GITHUB_REPOSITORY_OWNER'] = 'blaqdencreatives'
+c = json.load(open(cat_path)); shutil.copy(os.path.join(bf.HERE, 'catalog.json'), cat_path)
+COMMENTS.clear()
+EXTRA['UPingu'] = [('UPingu_l%d' % i, 'Pingu LOUD clip %d' % i) for i in range(6)] + [('UPingu_s1', 'Pingu Song again')]
+os.environ['LD_COST_ALERT'] = '0'
+real = bf.http_get
+def failing(url):
+    if 'Numberblocks' in url and 'channels' in url:
+        raise RuntimeError('YouTube: channel not found')
+    return real(url)
+bf.http_get = failing
+feed = run(ai_key='AIKEY')
+alert = COMMENTS[-1]
+assert alert.startswith('@blaqdencreatives Little Den feed alert'), alert[:80]
+assert '1 new episode needs you' in alert, alert
+assert 'Pingu**: 7 new uploads were held or blocked' in alert, alert
+assert 'Numberblocks**: new problem' in alert and 'AI cost this run' in alert
+COMMENTS.clear(); os.environ['LD_COST_ALERT'] = '1'
+feed = run(ai_key='AIKEY')
+assert any('still failing (2 runs in a row)' in c for c in COMMENTS)
+assert not any('new episode' in c and 'need' in c for c in COMMENTS), 'no repeat alert for episodes already listed'
+COMMENTS.clear(); bf.http_get = real; os.environ['LD_SUMMARY'] = '1'
+feed = run(ai_key='AIKEY')
+summary = [c for c in COMMENTS if 'weekly summary' in c][0]
+assert 'This week: ' in summary and 'were held for you' in summary and 'AI check cost this week' in summary
+del os.environ['LD_SUMMARY']
+COMMENTS.clear(); AI_MODE['fail'] = True; EXTRA['UPingu'].append(('UPingu_z', 'Pingu ep z'))
+feed = run(ai_key='AIKEY'); AI_MODE['fail'] = False
+assert any('The AI check failed' in c for c in COMMENTS)
+COMMENTS.clear()
+feed = run(ai_key='AIKEY')
+assert not any('alert' in c and 'need' in c for c in COMMENTS)
+print('6 alerts: new held, channel spike, problem (new, repeated), cost, AI failure; weekly summary')
+
+# 7. A video already live in the app turns out to be a live-stream recording -> blocked everywhere next run
+LIVE_ID[0] = 'UPingu_v2'
+feed = run(ai_key='AIKEY')
+assert 'UPingu_v2' in feed['blocked'] and 'UPingu_v2' not in [e['id'] for e in feed['episodes']['pingu']]
+assert feed['supportEmail'] == 'hello.littleden@blaqden.com'
+print('7 live streams blocked, even if approved before; support email in feed')
 
 assert bf.iso_seconds('PT1H2M3S') == 3723 and screen.rules({'title': 'Peep 2 hours of fun', 'dur': 600}, 600)[0] == 'hold'
 size = os.path.getsize(os.path.join(out, 'feed.json'))
