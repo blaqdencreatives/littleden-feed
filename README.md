@@ -1,0 +1,28 @@
+# Little Den weekly feed
+
+Once a week this job reads `catalog.json`, collects episodes from each show's **approved official YouTube channel or playlist**, and publishes `feed.json`. Every Little Den app downloads that one file, so YouTube is called about 100 times a week in total, however many families install the app. Your API key stays here and never ships inside the app.
+
+The feed also carries the catalog, so **editing `catalog.json` updates every installed app** without releasing a new version.
+
+## One-time setup (about 15 minutes, free)
+
+1. **API key for the feed.** In Google Cloud (your Quiet Den project) → APIs and services → Credentials → Create credentials → API key. Name it `Little Den feed`. API restrictions → restrict to **YouTube Data API v3** only. Application restrictions → **None** (it runs on GitHub, not in the app). Copy the key.
+2. **GitHub.** Make a free account at github.com (use a Blaq Den email). Click **New repository** → name `littleden-feed` → Public → Create.
+3. **Upload this folder.** On the new repository page → **Add file → Upload files** → drag in everything in this folder, including the hidden `.github` folder (on Mac, press Cmd+Shift+. in Finder to see it). Commit.
+4. **Add the key as a secret.** Repository → Settings → Secrets and variables → Actions → **New repository secret** → Name `YT_API_KEY`, Secret = the key → Add.
+5. **Turn on Pages.** Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+6. **First run.** Actions tab → "Little Den weekly feed" → **Run workflow**. After about 2 minutes, your feed is at:
+   `https://YOUR-GITHUB-NAME.github.io/littleden-feed/feed.json`
+7. Send that address to Claude (or put it in `quietden/assets/www/config.js` as `feedUrl`) and rebuild the app.
+
+After that it runs every Monday at 10:17 Manila time, and immediately whenever you edit `catalog.json`.
+
+## Monthly catalog check (30 minutes)
+- Open `https://YOUR-GITHUB-NAME.github.io/littleden-feed/` to see how many shows have episodes and which had problems.
+- For any problem show, check its channel on YouTube; swap a whole channel (`{"h": "@Handle"}`) for a hand-picked playlist (`{"p": "PL..."}`) when a channel starts mixing in non-calm videos.
+- Add a show: copy an entry in `catalog.json`, give it a new `id`, title, ages, a one-line calm note, and its official source. Bump `catalogVersion` (e.g. `2026.12.15`) so apps pick it up.
+
+## Rules this follows
+- Reads only the channels and playlists listed in the catalog; never searches YouTube.
+- Keeps only public, embeddable videos of 4 minutes or longer.
+- Apps ignore episode data older than 30 days (YouTube's data-storage rule), and the feed refreshes weekly.

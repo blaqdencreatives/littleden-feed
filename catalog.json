@@ -1,0 +1,615 @@
+{
+ "catalogVersion": "2026.11.30",
+ "note": "Little Den Calm Catalog. Edit here; the app build and the weekly feed both read this file.",
+ "shows": [
+  {
+   "id": "trash-truck",
+   "t": "Trash Truck",
+   "ages": "1–5",
+   "n": "Slow friendship stories, soft colours and gentle music.",
+   "home": "Netflix"
+  },
+  {
+   "id": "puffin-rock",
+   "t": "Puffin Rock",
+   "ages": "1–5",
+   "n": "Gentle narration, real nature, soft painterly look.",
+   "home": "Netflix / CBeebies",
+   "yt": [
+    {
+     "h": "@PuffinRock"
+    }
+   ]
+  },
+  {
+   "id": "little-bear",
+   "t": "Little Bear",
+   "ages": "1–5",
+   "n": "Muted colours, quiet voices, simple everyday stories.",
+   "home": "Paramount+",
+   "yt": [
+    {
+     "p": "PLGbBuikY0YkG3gUrG2Agod8d19-s5AQKj"
+    }
+   ]
+  },
+  {
+   "id": "bear-big-blue-house",
+   "t": "Bear in the Big Blue House",
+   "a": [
+    "big blue house"
+   ],
+   "ages": "1–5",
+   "n": "A warm host who talks straight to kids; calm songs.",
+   "home": "Disney"
+  },
+  {
+   "id": "daniel-tiger",
+   "t": "Daniel Tiger's Neighborhood",
+   "a": [
+    "daniel tiger",
+    "daniel tiger's neighbourhood"
+   ],
+   "ages": "2–5",
+   "n": "Short songs about feelings; steady, predictable pace.",
+   "home": "PBS KIDS",
+   "yt": [
+    {
+     "h": "@DanielTigersNeighbourhood"
+    }
+   ]
+  },
+  {
+   "id": "mister-rogers",
+   "t": "Mister Rogers' Neighborhood",
+   "a": [
+    "mister rogers",
+    "mr rogers"
+   ],
+   "ages": "2–6",
+   "n": "Real-time pace, long pauses, calm talk about feelings.",
+   "home": "PBS",
+   "yt": [
+    {
+     "h": "@MisterRogersNeighborhood"
+    }
+   ]
+  },
+  {
+   "id": "tumble-leaf",
+   "t": "Tumble Leaf",
+   "ages": "2–5",
+   "n": "Stop-motion with soft light and quiet discovery.",
+   "home": "Prime Video"
+  },
+  {
+   "id": "blues-clues",
+   "t": "Blue's Clues",
+   "ages": "2–5",
+   "n": "Slow host, long pauses for kids to answer.",
+   "home": "Nick Jr."
+  },
+  {
+   "id": "blues-clues-you",
+   "t": "Blue's Clues & You!",
+   "a": [
+    "blues clues you"
+   ],
+   "ages": "2–5",
+   "n": "The same patient format with a newer look.",
+   "home": "Nick Jr."
+  },
+  {
+   "id": "curious-george",
+   "t": "Curious George",
+   "ages": "2–6",
+   "n": "Gentle humour and simple science; mild pacing.",
+   "home": "PBS KIDS / Peacock",
+   "yt": [
+    {
+     "c": "UCu7IDy0y-ZA0qaG51wrQY6w"
+    }
+   ]
+  },
+  {
+   "id": "franklin",
+   "t": "Franklin",
+   "a": [
+    "franklin the turtle"
+   ],
+   "ages": "3–6",
+   "n": "Classic, unhurried stories about friendship.",
+   "home": "Treehouse",
+   "yt": [
+    {
+     "p": "PLGbBuikY0YkEF3rxDz6J3RgWMqQ7EekDB"
+    }
+   ]
+  },
+  {
+   "id": "frog-and-toad",
+   "t": "Frog and Toad",
+   "ages": "3–6",
+   "n": "Quiet, thoughtful friendship stories.",
+   "home": "Apple TV+"
+  },
+  {
+   "id": "stillwater",
+   "t": "Stillwater",
+   "a": [
+    "still water"
+   ],
+   "ages": "3–7",
+   "n": "Mindfulness stories with a soft watercolour look.",
+   "home": "Apple TV+"
+  },
+  {
+   "id": "sarah-and-duck",
+   "t": "Sarah & Duck",
+   "ages": "1–4",
+   "n": "Dreamy, very gentle, softly narrated.",
+   "home": "CBeebies"
+  },
+  {
+   "id": "kipper",
+   "t": "Kipper",
+   "a": [
+    "kipper the dog"
+   ],
+   "ages": "1–4",
+   "n": "A minimal world, slow pace and quiet humour.",
+   "home": "Classic (HIT Entertainment)"
+  },
+  {
+   "id": "new-adventures-pooh",
+   "t": "The New Adventures of Winnie the Pooh",
+   "a": [
+    "winnie the pooh",
+    "new adventures of pooh"
+   ],
+   "ages": "2–6",
+   "n": "Soft-spoken, slow classic animation.",
+   "home": "Disney+"
+  },
+  {
+   "id": "book-of-pooh",
+   "t": "The Book of Pooh",
+   "ages": "1–5",
+   "n": "Puppet storytelling at a calm pace.",
+   "home": "Disney"
+  },
+  {
+   "id": "sesame-street",
+   "t": "Sesame Street",
+   "ages": "1–5",
+   "n": "Predictable segments and unhurried teaching. Some newer clips are brighter.",
+   "home": "PBS / Netflix",
+   "yt": [
+    {
+     "h": "@SesameStreet"
+    }
+   ]
+  },
+  {
+   "id": "guess-how-much",
+   "t": "Guess How Much I Love You",
+   "ages": "1–5",
+   "n": "Tender, slow, nature-filled stories.",
+   "home": "Classic series"
+  },
+  {
+   "id": "mouse-cookie",
+   "t": "If You Give a Mouse a Cookie",
+   "a": [
+    "mouse a cookie"
+   ],
+   "ages": "2–5",
+   "n": "Storybook look, mellow voices, gentle cause and effect.",
+   "home": "Prime Video"
+  },
+  {
+   "id": "clifford",
+   "t": "Clifford the Big Red Dog",
+   "a": [
+    "clifford"
+   ],
+   "ages": "3–6",
+   "n": "Everyday stories with mild pacing.",
+   "home": "PBS KIDS / Prime Video"
+  },
+  {
+   "id": "thomas-classic",
+   "t": "Thomas & Friends (Classic)",
+   "a": [
+    "thomas and friends",
+    "thomas the tank engine",
+    "thomas"
+   ],
+   "ages": "2–6",
+   "n": "Narrated model trains at a steady classic pace. Classic series only.",
+   "home": "Classic series"
+  },
+  {
+   "id": "oswald",
+   "t": "Oswald",
+   "ages": "1–4",
+   "n": "Soft colours and a kind, slow-talking octopus.",
+   "home": "Nick Jr."
+  },
+  {
+   "id": "miffy",
+   "t": "Miffy and Friends",
+   "a": [
+    "miffy",
+    "miffy's adventures"
+   ],
+   "ages": "1–4",
+   "n": "Very simple shapes, slow and quiet.",
+   "home": "Classic series"
+  },
+  {
+   "id": "night-garden",
+   "t": "In the Night Garden",
+   "a": [
+    "night garden"
+   ],
+   "ages": "1–4",
+   "n": "Dreamy bedtime pace and soft music.",
+   "home": "CBeebies",
+   "yt": [
+    {
+     "h": "@InTheNightGarden"
+    }
+   ]
+  },
+  {
+   "id": "clangers",
+   "t": "Clangers",
+   "ages": "1–5",
+   "n": "Whistled language and slow stop-motion.",
+   "home": "CBeebies"
+  },
+  {
+   "id": "pingu",
+   "t": "Pingu",
+   "ages": "1–5",
+   "n": "No words; simple clay animation.",
+   "home": "Classic series",
+   "yt": [
+    {
+     "h": "@Pingu"
+    }
+   ]
+  },
+  {
+   "id": "numberblocks",
+   "t": "Numberblocks",
+   "a": [
+    "number blocks"
+   ],
+   "ages": "3–6",
+   "n": "Clear, simple counting. A little more upbeat than most here.",
+   "home": "CBeebies",
+   "yt": [
+    {
+     "h": "@Numberblocks"
+    }
+   ]
+  },
+  {
+   "id": "elinor",
+   "t": "Elinor Wonders Why",
+   "a": [
+    "elinor"
+   ],
+   "ages": "3–6",
+   "n": "Calm curiosity about nature; soft palette.",
+   "home": "PBS KIDS"
+  },
+  {
+   "id": "llama-llama",
+   "t": "Llama Llama",
+   "ages": "2–5",
+   "n": "Slow-paced, family-focused episodes.",
+   "home": "Netflix"
+  },
+  {
+   "id": "stinky-dirty",
+   "t": "The Stinky & Dirty Show",
+   "a": [
+    "stinky and dirty",
+    "stinky dirty"
+   ],
+   "ages": "2–5",
+   "n": "Unhurried problem-solving with soft art.",
+   "home": "Prime Video"
+  },
+  {
+   "id": "duck-goose",
+   "t": "Duck & Goose",
+   "ages": "1–4",
+   "n": "Gentle, simple friendship stories.",
+   "home": "Apple TV+"
+  },
+  {
+   "id": "shape-island",
+   "t": "Shape Island",
+   "ages": "2–5",
+   "n": "Stop-motion with quiet humour.",
+   "home": "Apple TV+"
+  },
+  {
+   "id": "lovely-little-farm",
+   "t": "Lovely Little Farm",
+   "ages": "1–4",
+   "n": "Puppets on a real farm; very calm.",
+   "home": "Apple TV+"
+  },
+  {
+   "id": "sago-mini",
+   "t": "Sago Mini Friends",
+   "a": [
+    "sago mini"
+   ],
+   "ages": "2–5",
+   "n": "Soft, kind, simple stories.",
+   "home": "Apple TV+"
+  },
+  {
+   "id": "kiri-lou",
+   "t": "Kiri & Lou",
+   "ages": "2–5",
+   "n": "Hand-made look; gentle talk about feelings.",
+   "home": "Classic series"
+  },
+  {
+   "id": "esme-roy",
+   "t": "Esme & Roy",
+   "ages": "2–5",
+   "n": "Calm problem-solving and songs.",
+   "home": "HBO"
+  },
+  {
+   "id": "dragon-tales",
+   "t": "Dragon Tales",
+   "ages": "3–6",
+   "n": "Gentle lessons with a little more adventure.",
+   "home": "PBS KIDS"
+  },
+  {
+   "id": "big-comfy-couch",
+   "t": "The Big Comfy Couch",
+   "a": [
+    "big comfy couch"
+   ],
+   "ages": "2–5",
+   "n": "Slow, playful classic with a calm stretch routine.",
+   "home": "PBS",
+   "yt": [
+    {
+     "h": "@TheBigComfyCouch"
+    }
+   ]
+  },
+  {
+   "id": "barney",
+   "t": "Barney & Friends",
+   "a": [
+    "barney"
+   ],
+   "ages": "1–4",
+   "n": "Simple songs at a slow classic pace.",
+   "home": "PBS"
+  },
+  {
+   "id": "maisy",
+   "t": "Maisy",
+   "a": [
+    "maisy mouse"
+   ],
+   "ages": "1–4",
+   "n": "Simple flat shapes, slow narration.",
+   "home": "Classic series",
+   "yt": [
+    {
+     "h": "@MaisyMouse"
+    }
+   ]
+  },
+  {
+   "id": "charlie-lola",
+   "t": "Charlie and Lola",
+   "ages": "3–6",
+   "n": "Gentle sibling stories with a paper-collage look.",
+   "home": "CBeebies",
+   "yt": [
+    {
+     "c": "UChywlcOh5K5wvnu0YZhrnmw"
+    }
+   ]
+  },
+  {
+   "id": "peter-rabbit",
+   "t": "Peter Rabbit",
+   "ages": "3–6",
+   "n": "Storybook nature. Some chase scenes; best for older kids.",
+   "home": "Nick Jr. / CBeebies"
+  },
+  {
+   "id": "peep",
+   "t": "Peep and the Big Wide World",
+   "a": [
+    "peep"
+   ],
+   "ages": "2–6",
+   "n": "Narrated, simple shapes, nature science.",
+   "home": "PBS",
+   "yt": [
+    {
+     "h": "@PeepWGBH"
+    }
+   ]
+  },
+  {
+   "id": "pete-the-cat",
+   "t": "Pete the Cat",
+   "ages": "3–6",
+   "n": "Mellow music and a relaxed pace.",
+   "home": "Prime Video"
+  },
+  {
+   "id": "stella-sam",
+   "t": "Stella and Sam",
+   "ages": "2–5",
+   "n": "Gentle sibling adventures outdoors.",
+   "home": "Classic series"
+  },
+  {
+   "id": "lucas-spider",
+   "t": "Lucas the Spider",
+   "ages": "2–6",
+   "n": "Short, sweet and slow.",
+   "home": "YouTube / Cartoonito",
+   "yt": [
+    {
+     "h": "@lucasthespider"
+    }
+   ]
+  },
+  {
+   "id": "berenstain-bears",
+   "t": "The Berenstain Bears",
+   "a": [
+    "berenstein bears"
+   ],
+   "ages": "3–7",
+   "n": "Calm family life lessons.",
+   "home": "PBS",
+   "yt": [
+    {
+     "c": "UCmMXY8ySC2DjyREryV11HBw"
+    }
+   ]
+  },
+  {
+   "id": "bob-builder",
+   "t": "Bob the Builder",
+   "ages": "2–5",
+   "n": "Classic stop-motion at a steady pace. Classic series recommended.",
+   "home": "Classic series"
+  },
+  {
+   "id": "sea-of-love",
+   "t": "Sea of Love",
+   "ages": "1–4",
+   "n": "Gentle sea friends with very little dialogue.",
+   "home": "Netflix"
+  },
+  {
+   "id": "postman-pat",
+   "t": "Postman Pat (Classic)",
+   "a": [
+    "postman pat"
+   ],
+   "ages": "1–5",
+   "n": "Classic stop-motion village life; very slow.",
+   "home": "Classic series",
+   "yt": [
+    {
+     "p": "PLzcEpQYkRSQ0UUZuFwdyXFmSSDluwvYG8"
+    }
+   ]
+  },
+  {
+   "id": "pocoyo",
+   "t": "Pocoyo",
+   "ages": "1–4",
+   "n": "Plain white backgrounds and a calm narrator.",
+   "home": "Classic series",
+   "yt": [
+    {
+     "h": "@pocoyoenglish"
+    }
+   ]
+  },
+  {
+   "id": "max-ruby",
+   "t": "Max & Ruby",
+   "a": [
+    "max and ruby"
+   ],
+   "ages": "2–5",
+   "n": "Quiet dialogue and slow everyday plots.",
+   "home": "Nick Jr. / Paramount+",
+   "yt": [
+    {
+     "h": "@OfficialMaxRuby"
+    }
+   ]
+  },
+  {
+   "id": "arthur",
+   "t": "Arthur",
+   "ages": "4–8",
+   "n": "Calm everyday stories for slightly older kids.",
+   "home": "PBS KIDS",
+   "yt": [
+    {
+     "h": "@arthur"
+    }
+   ]
+  },
+  {
+   "id": "timmy-time",
+   "t": "Timmy Time",
+   "ages": "1–5",
+   "n": "No words; gentle stop-motion.",
+   "home": "CBeebies"
+  },
+  {
+   "id": "teletubbies",
+   "t": "Teletubbies (Classic)",
+   "a": [
+    "teletubbies"
+   ],
+   "ages": "1–3",
+   "n": "Very slow, lots of repetition, soft sounds.",
+   "home": "Classic series",
+   "yt": [
+    {
+     "p": "PLmdZ3yaBIVIW-OxGcVRCtD63thztEGK4_"
+    }
+   ]
+  },
+  {
+   "id": "creative-galaxy",
+   "t": "Creative Galaxy",
+   "ages": "3–6",
+   "n": "Art-focused with soothing sounds.",
+   "home": "Prime Video"
+  },
+  {
+   "id": "ms-rachel",
+   "t": "Ms. Rachel",
+   "a": [
+    "ms rachel",
+    "songs for littles"
+   ],
+   "ages": "0–4",
+   "n": "Slow, clear speech with pauses to respond.",
+   "home": "YouTube / Netflix",
+   "yt": [
+    {
+     "h": "@msrachel"
+    }
+   ]
+  },
+  {
+   "id": "minuscule",
+   "t": "Minuscule",
+   "ages": "3–7",
+   "n": "No dialogue; tiny creatures in real nature. A little slapstick.",
+   "home": "Classic series"
+  }
+ ]
+}
