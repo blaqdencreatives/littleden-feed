@@ -103,7 +103,7 @@ def episodes_for(key, specs):
     keep = []
     for i in range(0, len(ids), 50):
         chunk = ids[i:i + 50]
-        res = api('videos', key, part='contentDetails,status', id=','.join(chunk))
+        res = api('videos', key, part='snippet,contentDetails,status', id=','.join(chunk))
         ok = {}
         for v in res.get('items') or []:
             st = v.get('status') or {}
@@ -112,52 +112,120 @@ def episodes_for(key, specs):
             secs = iso_seconds((v.get('contentDetails') or {}).get('duration'))
             if secs < MIN_SECONDS:
                 continue
+            sn = v.get('snippet') or {}
+            cd = v.get('contentDetails') or {}
             item = dict(found[v['id']]); item['dur'] = secs
+            item['desc'] = (sn.get('description') or '')[:600]
+            item['tags'] = (sn.get('tags') or [])[:20]
+            if 'madeForKids' in st:
+                item['madeForKids'] = bool(st.get('madeForKids'))
+            item['ageRestricted'] = (cd.get('contentRating') or {}).get('ytRating') == 'ytAgeRestricted'
             ok[v['id']] = item
         keep += [ok[x] for x in chunk if x in ok]
     return keep
 
 
-def main(key, catalog_path=None, out_dir=None):
+# ---------------------------------------------------------------- review state + GitHub review list
+import screen, review
+
+FEED_FIELDS = ('id', 'title', 'thumb', 'dur')
+
+
+def now_iso():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def main(key, catalog_path=None, out_dir=None, review_path=None, mode='full', ai_key=None, gh=None, ai_budget=1500):
+    """mode 'full': read YouTube, screen new uploads, publish. mode 'apply': only apply parent decisions
+    from the review list and republish from the saved state (no YouTube calls)."""
     catalog_path = catalog_path or os.path.join(HERE, 'catalog.json')
     out_dir = out_dir or os.path.join(HERE, 'public')
+    review_path = review_path or os.path.join(HERE, 'review.json')
     cat = json.load(open(catalog_path, encoding='utf-8'))
-    episodes, problems = {}, {}
-    for show in cat['shows']:
-        if not show.get('yt'):
-            continue
-        try:
-            eps = episodes_for(key, show['yt'])
-            if eps:
-                episodes[show['id']] = eps
-            else:
+    state = review.load(review_path)
+    first_run = not state['items']
+    run_at = now_iso()
+    review.apply_parent_decisions(state, gh)
+
+    problems = state.get('problems', {})
+    if mode == 'full' and key:
+        problems = {}
+        budget = {'left': ai_budget}
+        for show in cat['shows']:
+            if not show.get('yt'):
+                continue
+            try:
+                eps = episodes_for(key, show['yt'])
+            except Exception as e:
+                problems[show['id']] = str(e)[:200]
+                continue
+            if not eps:
                 problems[show['id']] = 'no playable episodes found'
-        except Exception as e:
-            problems[show['id']] = str(e)[:200]
-        time.sleep(0.05)
+                continue
+            new = []
+            for n, ep in enumerate(eps):
+                old = state['items'].get(ep['id'])
+                rec = {k: ep.get(k) for k in FEED_FIELDS}
+                rec.update(show=show['id'], n=n, seen=run_at)
+                if old:
+                    old.update(rec)
+                    if old.get('by') == 'pending' or (ai_key and old.get('by') == 'rules' and old.get('d') == 'approve'):
+                        new.append(ep)   # not checked yet, or only had the fixed checks before the AI key was added
+                else:
+                    rec.update(at=run_at, baseline=first_run)
+                    state['items'][ep['id']] = rec
+                    new.append(ep)
+            if new:
+                known = dict(show); known['_known_durs'] = [e.get('dur') for e in eps]
+                for vid, dec in screen.screen(new, known, ai_key, budget).items():
+                    state['items'][vid].update(dec)
+            time.sleep(0.05)
+        state['lastFull'] = run_at
+        state['problems'] = problems
+
+    # publish: approved items seen in the latest full run, for shows still in the catalog
+    live_shows = {s['id'] for s in cat['shows']}
+    episodes = {}
+    for vid, it in state['items'].items():
+        if it.get('seen') == state.get('lastFull') and it.get('d') == 'approve' and it.get('show') in live_shows:
+            episodes.setdefault(it['show'], []).append(it)
+    for sid in episodes:
+        episodes[sid] = [{k: x.get(k) for k in FEED_FIELDS} for x in sorted(episodes[sid], key=lambda x: x.get('n', 0))]
+    blocked = sorted(v for v, it in state['items'].items() if it.get('d') in ('block', 'hold'))
     feed = {
         'feedVersion': 1,
-        'generated': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-        'catalogVersion': cat['catalogVersion'],
+        'generated': state.get('lastFull') or run_at,
+        'published': run_at,
+        # always newer than the last publish, so catalog edits (including removals) reach every app
+        'catalogVersion': '%s.%s' % (cat['catalogVersion'], re.sub(r'\D', '', run_at)),
         'catalog': cat['shows'],
         'episodes': episodes,
+        'blocked': blocked,
         'problems': problems,
     }
+    review.sync_issue(state, gh, {x['id']: x['t'] for x in cat['shows']})
+    review.save(state, review_path)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'feed.json'), 'w', encoding='utf-8') as f:
         json.dump(feed, f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8') as f:
-        f.write('<!doctype html><meta charset="utf-8"><title>Little Den feed</title>'
-                '<p>Little Den weekly feed. Generated %s. %d shows with episodes, %d with problems.</p>'
-                % (feed['generated'], len(episodes), len(problems)))
-    print('feed.json: %d shows, %d episodes, %d problems' % (len(episodes), sum(len(v) for v in episodes.values()), len(problems)))
+        f.write(review.page(state, cat, feed, gh))
+    held = sum(1 for it in state['items'].values() if it.get('d') == 'hold')
+    print('feed.json: %d shows, %d live episodes, %d waiting for a parent, %d blocked, %d problems' % (
+        len(episodes), sum(len(v) for v in episodes.values()), held,
+        sum(1 for it in state['items'].values() if it.get('d') == 'block'), len(problems)))
     for k, v in problems.items():
         print('  problem:', k, '-', v)
     return feed
 
 
 if __name__ == '__main__':
+    mode = 'apply' if os.environ.get('GITHUB_EVENT_NAME') == 'issues' else 'full'
     key = os.environ.get('YT_API_KEY', '').strip()
-    if not key:
+    if mode == 'full' and not key:
         sys.exit('Set YT_API_KEY (a Google API key with YouTube Data API v3 enabled).')
-    main(key)
+    ai_key = os.environ.get('ANTHROPIC_API_KEY', '').strip() or None
+    if mode == 'full' and not ai_key:
+        print('No ANTHROPIC_API_KEY: new uploads get the fixed checks only.')
+    gh = review.github_from_env()
+    main(key, mode=mode, ai_key=ai_key, gh=gh)

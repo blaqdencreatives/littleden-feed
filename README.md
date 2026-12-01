@@ -17,7 +17,17 @@ The feed also carries the catalog, so **editing `catalog.json` updates every ins
 
 After that it runs every Monday at 10:17 Manila time, and immediately whenever you edit `catalog.json`.
 
-## Monthly catalog check (30 minutes)
+## Episode checks (added in Little Den 2.2)
+Every new upload is checked before it reaches any app:
+1. **Fixed checks**: age-restricted videos are blocked; titles like *compilation, live, trailer, toys, challenge*, unusually long videos, and videos not marked *made for kids* are held.
+2. **AI check** (needs the `ANTHROPIC_API_KEY` secret): reads the title, description, tags, length and thumbnail and decides approve / hold / block, with a one-line reason. It can't watch the video, so anything uncertain is held.
+3. **You**: held episodes appear on the GitHub issue **Little Den review list**. Tick *Approve* or *Block* and save; apps get the change within about an hour. The same issue lists episodes that went live in the last 14 days, each with a *Block* box for an emergency pull.
+
+Decisions are saved in `review.json` (the workflow commits it). Don't edit it by hand.
+The status page `https://YOUR-GITHUB-NAME.github.io/littleden-feed/` shows live, held and blocked counts.
+
+## Monthly check (30 to 60 minutes)
+- Watch a few minutes of 2 or 3 recent episodes per show: the AI can't judge pacing inside a video.
 - Open `https://YOUR-GITHUB-NAME.github.io/littleden-feed/` to see how many shows have episodes and which had problems.
 - For any problem show, check its channel on YouTube; swap a whole channel (`{"h": "@Handle"}`) for a hand-picked playlist (`{"p": "PL..."}`) when a channel starts mixing in non-calm videos.
 - Add a show: copy an entry in `catalog.json`, give it a new `id`, title, ages, a one-line calm note, and its official source. Bump `catalogVersion` (e.g. `2026.12.15`) so apps pick it up.

@@ -1,8 +1,12 @@
-"""Tests build_feed.py with a fake YouTube (no network)."""
-import json, os, tempfile, urllib.parse, build_feed as bf
+"""Tests build_feed.py with a fake YouTube, a fake AI and a fake GitHub (no network)."""
+import json, os, shutil, tempfile, urllib.parse
+import build_feed as bf, screen, review
 
-CALLS = []
-def fake(url):
+CALLS, AI_CALLS, GH = [], [], {'issues': {}, 'next': 1}
+EXTRA = {}  # playlist -> extra uploads for "next week"
+
+
+def fake_yt(url):
     CALLS.append(url)
     q = {k: v[0] for k, v in urllib.parse.parse_qs(url.split('?', 1)[1]).items()}
     path = url.split('/v3/')[1].split('?')[0]
@@ -11,34 +15,139 @@ def fake(url):
     if path == 'playlistItems':
         pl = q['playlistId'].replace('@', '').replace('UU_', 'U')
         if 'pageToken' not in q:
-            items = [{'snippet': {'title': 'Episode %d %s' % (i, pl), 'resourceId': {'videoId': '%s_v%d' % (pl[:6], i)}, 'thumbnails': {'medium': {'url': 'https://i.ytimg.com/x%d.jpg' % i}}}} for i in range(50)]
+            items = [{'snippet': {'title': 'Episode %d %s' % (i, pl) + (' - Best of compilation' if i == 7 else ''),
+                                  'resourceId': {'videoId': '%s_v%d' % (pl[:24], i)}, 'thumbnails': {'medium': {'url': 'https://i.ytimg.com/x%d.jpg' % i}}}} for i in range(50)]
+            items = [{'snippet': {'title': t, 'resourceId': {'videoId': v}, 'thumbnails': {'medium': {'url': 'https://i.ytimg.com/' + v + '.jpg'}}}} for v, t in EXTRA.get(pl[:24], [])] + items
             items.append({'snippet': {'title': 'Private video', 'resourceId': {'videoId': 'priv'}}})
             return {'items': items, 'nextPageToken': 'p2'}
-        return {'items': [{'snippet': {'title': 'Trailer', 'resourceId': {'videoId': pl[:6] + '_short'}}}]}
+        return {'items': [{'snippet': {'title': 'Trailer', 'resourceId': {'videoId': pl[:24] + '_short'}}}]}
     if path == 'videos':
+        assert 'snippet' in q['part']
         out = []
         for vid in q['id'].split(','):
             n = vid.split('_v')[-1]
+            base = {'id': vid, 'snippet': {'description': 'A gentle episode.', 'tags': ['kids']}}
             if vid.endswith('_short'):
-                out.append({'id': vid, 'status': {'embeddable': True, 'privacyStatus': 'public'}, 'contentDetails': {'duration': 'PT45S'}})
+                base.update(status={'embeddable': True, 'privacyStatus': 'public'}, contentDetails={'duration': 'PT45S'})
             elif n.isdigit() and int(n) % 10 == 3:
-                out.append({'id': vid, 'status': {'embeddable': False, 'privacyStatus': 'public'}, 'contentDetails': {'duration': 'PT11M'}})
+                base.update(status={'embeddable': False, 'privacyStatus': 'public'}, contentDetails={'duration': 'PT11M'})
+            elif n == '8':
+                base.update(status={'embeddable': True, 'privacyStatus': 'public', 'madeForKids': True},
+                            contentDetails={'duration': 'PT11M', 'contentRating': {'ytRating': 'ytAgeRestricted'}})
             else:
-                out.append({'id': vid, 'status': {'embeddable': True, 'privacyStatus': 'public'}, 'contentDetails': {'duration': 'PT11M20S'}})
+                base.update(status={'embeddable': True, 'privacyStatus': 'public', 'madeForKids': True}, contentDetails={'duration': 'PT11M20S'})
+            out.append(base)
         return {'items': out}
     raise AssertionError(url)
 
-bf.http_get = fake
-out = tempfile.mkdtemp()
-feed = bf.main('TESTKEY', out_dir=out)
+
+AI_MODE = {'fail': False}
+
+
+def fake_ai(url, headers, body):
+    assert url == screen.AI_URL and headers['x-api-key'] == 'AIKEY'
+    AI_CALLS.append(body)
+    if AI_MODE['fail']:
+        raise RuntimeError('overloaded')
+    text = body['messages'][0]['content'][0]['text']
+    ids = [l.split(': ', 1)[1] for l in text.split('\n') if l.startswith('id: ')]
+    titles = [l.split(': ', 1)[1] for l in text.split('\n') if l.startswith('title: ')]
+    res = []
+    for vid, t in zip(ids, titles):
+        if 'LOUD' in t:
+            res.append({'id': vid, 'decision': 'block', 'reason': 'busy, loud thumbnail'})
+        elif 'Song' in t:
+            res.append({'id': vid, 'decision': 'hold', 'reason': 'music video, may be faster-paced'})
+        else:
+            res.append({'id': vid, 'decision': 'approve', 'reason': 'ordinary calm episode'})
+    return {'content': [{'type': 'text', 'text': json.dumps(res)}]}
+
+
+def fake_gh(gh, method, path, body=None):
+    if method == 'POST' and path == 'issues':
+        n = GH['next']; GH['next'] += 1
+        GH['issues'][n] = {'number': n, 'state': 'open', 'body': body['body'], 'title': body['title']}
+        return GH['issues'][n]
+    n = int(path.split('/')[1])
+    if method == 'GET':
+        return GH['issues'][n]
+    if method == 'PATCH':
+        GH['issues'][n]['body'] = body['body']
+        return GH['issues'][n]
+    raise AssertionError(path)
+
+
+bf.http_get, screen.http_post, review.gh_request = fake_yt, fake_ai, fake_gh
+gh = {'token': 't', 'repo': 'blaq/littleden-feed'}
+work = tempfile.mkdtemp()
+cat_path = os.path.join(work, 'catalog.json'); shutil.copy(os.path.join(bf.HERE, 'catalog.json'), cat_path)
+rev, out = os.path.join(work, 'review.json'), os.path.join(work, 'public')
+run = lambda **kw: bf.main(kw.pop('key', 'TESTKEY'), catalog_path=cat_path, out_dir=out, review_path=rev, gh=gh, **kw)
+
+# 1. First run, fixed checks only
+feed = run()
 eps = feed['episodes']
-print('shows with episodes:', len(eps), '| per show:', len(eps['pingu']), '| total calls:', len(CALLS))
-assert len(eps) == 22
-assert all(len(v) == 45 for v in eps.values()), 'trailers, shorts, private and non-embeddable videos removed'
-assert eps['pingu'][0]['dur'] == 680 and eps['pingu'][0]['thumb'].startswith('https://i.ytimg.com/')
-assert 'catalog' in feed and len(feed['catalog']) == 59
+assert len(eps) == 22, len(eps)
+assert all(len(v) == 43 for v in eps.values()), 'shorts, trailers, private, non-embeddable removed; compilation held; age-restricted blocked'
+assert 'UPingu_v7' in feed['blocked'] and 'UPingu_v8' in feed['blocked']
+st = json.load(open(rev))
+assert st['items']['UPingu_v7']['d'] == 'hold' and 'title mentions' in st['items']['UPingu_v7']['why']
+assert st['items']['UPingu_v8']['d'] == 'block'
 assert all('search' not in c for c in CALLS), 'never searches YouTube'
-assert bf.iso_seconds('PT1H2M3S') == 3723 and bf.iso_seconds('P0D') == 0
+body = GH['issues'][1]['body']
+assert '## Waiting for you (22)' in body and '- [ ] Approve `UPingu_v7`' in body
+assert '## Went live in the last 14 days (0)' in body, 'first-run back catalog is not listed as new'
+assert feed['catalogVersion'].startswith('2026.11.30.') and len(feed['catalog']) == 59
+print('1 first run: 22 shows x 43 live, 22 held, 22 blocked, review list created')
+
+# 2. Parent ticks boxes -> quick apply run (no YouTube calls)
+GH['issues'][1]['body'] = body.replace('- [ ] Approve `UPingu_v7`', '- [x] Approve `UPingu_v7`')
+GH['issues'][1]['body'] += '\n- [x] Block `UPingu_v1` · Pingu · Episode 1'
+n_calls = len(CALLS)
+feed = run(key=None, mode='apply')
+assert len(CALLS) == n_calls, 'apply mode does not call YouTube'
+ids = [e['id'] for e in feed['episodes']['pingu']]
+assert 'UPingu_v7' in ids and 'UPingu_v1' not in ids and 'UPingu_v1' in feed['blocked']
+assert '`UPingu_v7`' not in GH['issues'][1]['body'], 'decided items leave the waiting list'
+print('2 parent approve + emergency block applied without YouTube calls')
+
+# 3. Next week: new uploads, AI check
+EXTRA['UPingu'] = [('UPingu_new1', 'Pingu new episode'), ('UPingu_new2', 'Pingu LOUD special'), ('UPingu_new3', 'Pingu Song time')]
+for sid in list(EXTRA): pass
+FIRST_YT = len([c for c in CALLS])
+feed = run(ai_key='AIKEY')
+st = json.load(open(rev))
+assert st['items']['UPingu_new1']['d'] == 'approve' and st['items']['UPingu_new1']['by'] == 'ai'
+assert st['items']['UPingu_new2']['d'] == 'block' and st['items']['UPingu_new3']['d'] == 'hold'
+assert st['items']['UPingu_v7']['by'] == 'parent' and st['items']['UPingu_v1']['d'] == 'block', 'parent decisions kept'
+assert st['items']['UPingu_v2']['by'] == 'ai', 'back catalog from before the AI key gets the AI check once'
+n_ai = len(AI_CALLS)
+assert any(c['type'] == 'image' for c in AI_CALLS[0]['messages'][0]['content']), 'thumbnails are sent'
+ids = [e['id'] for e in feed['episodes']['pingu']]
+assert ids[0] == 'UPingu_new1' and 'UPingu_new2' not in ids and 'UPingu_new3' not in ids
+assert '- [ ] Block `UPingu_new1`' in GH['issues'][1]['body'] and '- [ ] Approve `UPingu_new3`' in GH['issues'][1]['body']
+print('3 AI check: new episode live, loud special blocked, song held for a parent')
+
+# 4. AI down -> held, retried next run
+EXTRA['UPingu'].append(('UPingu_new4', 'Pingu another episode'))
+AI_MODE['fail'] = True
+n_ai = len(AI_CALLS)
+feed = run(ai_key='AIKEY')
+assert len(AI_CALLS) - n_ai == 2, 'already-checked episodes are not sent again'
+assert json.load(open(rev))['items']['UPingu_new4']['by'] == 'pending'
+assert 'UPingu_new4' not in [e['id'] for e in feed['episodes']['pingu']]
+AI_MODE['fail'] = False
+feed = run(ai_key='AIKEY')
+assert json.load(open(rev))['items']['UPingu_new4']['d'] == 'approve'
+print('4 AI outage: new upload held, approved on the next run')
+
+# 5. Removing a show from the catalog removes it from the feed
+c = json.load(open(cat_path)); c['shows'] = [s for s in c['shows'] if s['id'] != 'pingu']; json.dump(c, open(cat_path, 'w'))
+feed = run(key=None, mode='apply')
+assert 'pingu' not in feed['episodes'] and all(s['id'] != 'pingu' for s in feed['catalog'])
+print('5 show removed from catalog -> gone from feed')
+
+assert bf.iso_seconds('PT1H2M3S') == 3723 and screen.rules({'title': 'Peep 2 hours of fun', 'dur': 600}, 600)[0] == 'hold'
 size = os.path.getsize(os.path.join(out, 'feed.json'))
 print('feed.json size: %.0f KB' % (size / 1024))
 print('ALL FEED TESTS PASSED')
