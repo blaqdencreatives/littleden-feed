@@ -1,12 +1,15 @@
 name: Little Den weekly feed
 on:
   schedule:
-    - cron: '17 2 * * 1'   # Mondays 10:17 Manila time
+    - cron: '17 2 * * 1'   # Mondays 10:17 Manila time: new episodes + AI check
   workflow_dispatch: {}    # "Run workflow" button for a manual refresh
   push:
-    paths: ['catalog.json']  # catalog edits go live right away
+    paths: ['catalog.json']  # catalog edits (adding or removing shows) go live right away
+  issues:
+    types: [edited]        # ticking Approve / Block on the review list
 permissions:
-  contents: read
+  contents: write          # saves review.json (the decisions) back to the repository
+  issues: write            # keeps the review list up to date
   pages: write
   id-token: write
 concurrency:
@@ -23,7 +26,15 @@ jobs:
       - name: Build feed
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python build_feed.py
+      - name: Save decisions
+        run: |
+          git config user.name "Little Den feed"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add review.json
+          git diff --cached --quiet || (git commit -m "Review decisions" && git push)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
