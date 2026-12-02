@@ -135,7 +135,7 @@ def page(st, cat, feed, gh):
     return ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Little Den feed</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px}'
             'li{margin:10px 0;list-style:none}img{vertical-align:middle;border-radius:6px;margin-right:8px}</style>'
-            '<h1>Little Den feed</h1><p>Updated %s. <b>%d shows</b> with <b>%d live episodes</b>. %d waiting for a parent, %d blocked, %d shows with problems.</p>'
+            '<h1>Little Den feed</h1><p><a href="privacy.html">Privacy policy</a></p><p>Updated %s. <b>%d shows</b> with <b>%d live episodes</b>. %d waiting for a parent, %d blocked, %d shows with problems.</p>'
             '%s<h2>Waiting for a parent</h2><ul>%s</ul>%s' % (
                 e(feed['published']), len(feed['episodes']), live, len(held), len(blocked), len(feed.get('problems') or {}),
                 ('<p><a href="%s">Open the review list to approve or block →</a></p>' % e(link)) if link else '',

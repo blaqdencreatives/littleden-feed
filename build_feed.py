@@ -246,6 +246,13 @@ def main(key, catalog_path=None, out_dir=None, review_path=None, mode='full', ai
         review.notify(state, gh, facts, names, prev_problems, weekly_day())
     review.save(state, review_path)
     os.makedirs(out_dir, exist_ok=True)
+    # Static pages kept in the repository (privacy policy, etc.) are published next to the feed.
+    site = os.path.join(HERE, 'site')
+    if os.path.isdir(site):
+        import shutil
+        for name in os.listdir(site):
+            if not name.startswith('.'):
+                shutil.copy(os.path.join(site, name), os.path.join(out_dir, name))
     with open(os.path.join(out_dir, 'feed.json'), 'w', encoding='utf-8') as f:
         json.dump(feed, f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8') as f:
