@@ -94,7 +94,7 @@ run = lambda **kw: bf.main(kw.pop('key', 'TESTKEY'), catalog_path=cat_path, out_
 # 1. First run, fixed checks only
 feed = run()
 eps = feed['episodes']
-assert len(eps) == 22, len(eps)
+assert len(eps) == 20, len(eps)   # Big Comfy Couch and Charlie and Lola have no YouTube source
 assert all(len(v) == 43 for v in eps.values()), 'shorts, trailers, private, non-embeddable removed; compilation held; age-restricted blocked'
 assert 'UPingu_v7' in feed['blocked'] and 'UPingu_v8' in feed['blocked']
 st = json.load(open(rev))
@@ -102,7 +102,7 @@ assert st['items']['UPingu_v7']['d'] == 'hold' and 'title mentions' in st['items
 assert st['items']['UPingu_v8']['d'] == 'block'
 assert all('search' not in c for c in CALLS), 'never searches YouTube'
 body = GH['issues'][1]['body']
-assert '## Waiting for you (22)' in body and '- [ ] Approve `UPingu_v7`' in body
+assert '## Waiting for you (20)' in body and '- [ ] Approve `UPingu_v7`' in body
 assert '## Went live in the last 14 days (0)' in body, 'first-run back catalog is not listed as new'
 assert feed['catalogVersion'].startswith('2026.11.30.') and len(feed['catalog']) == 59
 print('1 first run: 22 shows x 43 live, 22 held, 22 blocked, review list created')
@@ -195,6 +195,23 @@ feed = run(ai_key='AIKEY')
 assert 'UPingu_v2' in feed['blocked'] and 'UPingu_v2' not in [e['id'] for e in feed['episodes']['pingu']]
 assert feed['supportEmail'] == 'hello.littleden@blaqden.com'
 print('7 live streams blocked, even if approved before; support email in feed')
+
+# 8. "Approve all from this show": one tick clears every waiting episode of that show
+EXTRA['UPingu'] += [('UPingu_all1', 'Pingu 2 hours compilation'), ('UPingu_all2', 'Pingu 3 hours compilation')]
+feed = run(ai_key='AIKEY')
+st = json.load(open(rev))
+waiting = [k for k, v in st['items'].items() if v.get('show') == 'pingu' and v.get('d') == 'hold' and v.get('by') != 'pending' and v.get('seen') == st.get('lastFull')]
+assert len(waiting) >= 2, waiting
+body = GH['issues'][1]['body']
+assert '`show:pingu`' in body, body[:600]
+import re as _re
+GH['issues'][1]['body'] = _re.sub(r'- \[ \] (Approve all \d+ from \*\*Pingu\*\* `show:pingu`)', r'- [x] \1', body)
+assert '- [x] Approve all' in GH['issues'][1]['body'], [l for l in body.splitlines() if 'show:' in l]
+feed = run(key=None, mode='apply')
+st = json.load(open(rev))
+assert all(st['items'][k]['d'] == 'approve' and st['items'][k]['by'] == 'parent' for k in waiting), [(k, st['items'][k]['d']) for k in waiting]
+assert '`show:pingu`' not in GH['issues'][1]['body']
+print('8 approve all from one show')
 
 assert bf.iso_seconds('PT1H2M3S') == 3723 and screen.rules({'title': 'Peep 2 hours of fun', 'dur': 600}, 600)[0] == 'hold'
 size = os.path.getsize(os.path.join(out, 'feed.json'))

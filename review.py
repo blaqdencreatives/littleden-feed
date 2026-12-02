@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 ISSUE_TITLE = 'Little Den review list'
 MAX_HELD, MAX_RECENT = 120, 80
 TICK = re.compile(r'^\s*[-*]\s*\[[xX]\]\s*(Approve|Block)\b[^`]*`([A-Za-z0-9_-]{6,})`', re.M)
+SHOW_TICK = re.compile(r'^\s*[-*]\s*\[[xX]\]\s*Approve all\b[^`]*`show:([a-z0-9-]+)`', re.M)
 
 
 def load(path):
@@ -58,7 +59,16 @@ def apply_parent_decisions(st, gh):
     if not iss:
         return 0
     done = 0
-    for action, vid in TICK.findall(iss.get('body') or ''):
+    body = iss.get('body') or ''
+    now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    # "Approve all from this show": every episode of that show still waiting on the list.
+    for show in set(SHOW_TICK.findall(body)):
+        for it in st['items'].values():
+            if (it.get('show') == show and it.get('d') == 'hold' and it.get('by') != 'pending'
+                    and it.get('seen') == st.get('lastFull')):
+                it.update(d='approve', by='parent', why='approved with the whole show by a parent', decided=now)
+                done += 1
+    for action, vid in TICK.findall(body):
         it = st['items'].get(vid)
         if not it:
             continue
@@ -90,6 +100,14 @@ def issue_body(st, names):
     out.append('## Waiting for you (%d)' % len(held))
     if not held:
         out.append('Nothing waiting. 🎉')
+    per_show = {}
+    for it in held:
+        per_show[it.get('show')] = per_show.get(it.get('show'), 0) + 1
+    if len(held) > 1:
+        out += ['', 'Trust a show? Clear all of its waiting episodes in one tap:']
+        for sid in sorted(per_show, key=lambda k: names.get(k, k)):
+            out.append('- [ ] Approve all %d from **%s** `show:%s`' % (per_show[sid], names.get(sid, sid), sid))
+        out += ['', 'Or decide one by one:']
     for it in held[:MAX_HELD]:
         out += ['', '**%s** · [%s](https://youtu.be/%s) · %d min' % (names.get(it.get('show'), it.get('show')), _title(it), it['id'], (it.get('dur') or 0) // 60),
                 '> %s (%s)' % (it.get('why', ''), {'ai': 'AI', 'rules': 'fixed checks', 'pending': 'not checked yet'}.get(it.get('by'), it.get('by'))),
