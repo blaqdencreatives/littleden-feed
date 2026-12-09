@@ -1,7 +1,7 @@
 name: Little Den weekly feed
 on:
   schedule:
-    - cron: '17 2 * * 1'   # Mondays 10:17 Manila time: new episodes + AI check
+    - cron: '17 2 * * *'   # every day 10:17 Manila time: new episodes + AI check + alerts (summary on Mondays)
   workflow_dispatch: {}    # "Run workflow" button for a manual refresh
   push:
     paths: ['catalog.json']  # catalog edits (adding or removing shows) go live right away

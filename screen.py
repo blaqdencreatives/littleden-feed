@@ -63,6 +63,8 @@ def http_post(url, headers, body):
 SYSTEM = """You screen YouTube uploads for Little Den, a calm video app for children aged 1 to 7.
 Each upload comes from a show's official channel that a parent already approved. Decide, for each upload,
 whether it is a normal episode (or episode-length segment) of that show in its usual calm, low-stimulation style.
+An official read-along of the show's own books (the storybook pages shown while a narrator reads aloud) also
+counts as a normal episode when it comes from this official channel and looks calm.
 
 You cannot watch the video. Judge only from the title, description, tags, length compared with the show's
 typical episode, YouTube's made-for-kids flag, notes from fixed checks, and the thumbnail image.
